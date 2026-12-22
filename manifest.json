@@ -1,0 +1,10 @@
+{
+  "name": "Priority — Budget & Tax Learning",
+  "short_name": "Priority",
+  "description": "Priority budget tracker, subscription manager, deal scanner, inflation view, and tax learning center.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0A1628",
+  "theme_color": "#0A1628",
+  "orientation": "portrait"
+}

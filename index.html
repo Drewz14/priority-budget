@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0A1628">
+<title>Priority — Budget Tracker</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root { --bg: #0A1628; --surface: #12233F; --card: #1A2F52; --gold: #D4AF37; --text: #F4F1EA; --muted: #A8B4C8; --green: #4ADE80; --red: #F87171; --radius: 16px; --nav-h: 68px; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100dvh; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
+header { padding: 18px 16px 10px; padding-top: calc(18px + env(safe-area-inset-top)); }
+header h1 { font-size: 22px; font-weight: 700; }
+header h1 span { color: var(--gold); }
+.screen { display: none; padding: 8px 16px 20px; }
+.screen.active { display: block; }
+.card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+.card h2 { font-size: 16px; margin-bottom: 10px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { text-align: center; }
+.stat .label { font-size: 12px; color: var(--muted); }
+.stat .value { font-size: 20px; font-weight: 700; }
+input, select, button { font-family: inherit; font-size: 16px; }
+input, select { width: 100%; background: var(--surface); border: 1px solid #2A4068; color: var(--text); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+button { background: var(--gold); color: #0A1628; border: none; border-radius: 12px; padding: 14px; font-weight: 700; width: 100%; }
+button.secondary { background: var(--surface); color: var(--text); border: 1px solid #2A4068; }
+.list-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #2A4068; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; }
+.badge.high { background: #7F1D1D; color: #FECACA; }
+.badge.med { background: #78350F; color: #FDE68A; }
+.badge.low { background: #064E3B; color: #A7F3D0; }
+.bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); display: flex; border-top: 1px solid #1E3050; }
+.nav-btn { flex: 1; background: none; border: none; color: var(--muted); font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; width: auto; padding: 6px 2px; }
+.nav-btn.active { color: var(--gold); }
+.quiz-option { background: var(--surface); border: 1px solid #2A4068; border-radius: 12px; padding: 12px; margin-bottom: 8px; text-align: left; color: var(--text); }
+.quiz-option.correct { border-color: var(--green); background: #064E3B; }
+.quiz-option.wrong { border-color: var(--red); background: #7F1D1D; }
+</style>
+</head>
+<body>
+<header><h1>Prior<span>ity</span></h1></header>
+<section class="screen active" id="screen-home">
+<div class="card"><div class="grid-2"><div class="stat"><div class="label">Spent This Month</div><div class="value" id="spent">$0</div></div><div class="stat"><div class="label">Remaining</div><div class="value" id="remain">$0</div></div><div class="stat"><div class="label">Subscriptions</div><div class="value" id="subTotal">$0</div></div><div class="stat"><div class="label">Daily Dollar Erosion</div><div class="value" id="erosion">—</div></div></div></div>
+<div class="card"><h2>Where the Money Is Going</h2><div id="breakdown"></div></div>
+<div class="card"><h2>Recent</h2><div id="recent"></div></div>
+</section>
+<section class="screen" id="screen-budget">
+<div class="card"><h2>Add Expense</h2><input id="expName" placeholder="What did you spend on?"><input id="expAmount" type="number" placeholder="Amount $" step="0.01"><select id="expPriority"><option value="high">High Priority</option><option value="med" selected>Medium Priority</option><option value="low">Low Priority</option></select><select id="expCat"><option>Food</option><option>Housing</option><option>Transport</option><option>Subscriptions</option><option>Shopping</option><option>Other</option></select><button onclick="addExpense()">Add</button></div>
+<div class="card"><h2>Monthly Income</h2><input id="income" type="number" placeholder="Monthly income" onchange="saveIncome()"><button class="secondary" onclick="saveIncome()">Save</button></div>
+<div class="card"><h2>Expenses</h2><div id="expList"></div></div>
+</section>
+<section class="screen" id="screen-subs">
+<div class="card"><h2>Add Subscription</h2><input id="subName" placeholder="Service"><input id="subAmount" type="number" placeholder="Monthly $" step="0.01"><input id="subNext" type="date"><button onclick="addSub()">Add Subscription</button></div>
+<div class="card"><h2>Active Subscriptions</h2><div id="subList"></div></div>
+</section>
+<section class="screen" id="screen-scan">
+<div class="card"><h2>Smart Scan</h2><p style="color:var(--muted);font-size:14px;margin-bottom:10px">Enter a product you are spending on. Scan looks for coupons, the same product cheaper, and similar cheaper products.</p><input id="scanInput" placeholder="Product or service"><button onclick="smartScan()">Scan</button></div>
+<div class="card" id="scanOut" style="display:none"><h2>Results</h2><div id="scanResults"></div></div>
+</section>
+<section class="screen" id="screen-inflation">
+<div class="card"><h2>Inflation & Deteriorating Dollar</h2><p style="color:var(--muted);font-size:14px;margin-bottom:10px">Enter the money you have. Shows in real time what is happening to it.</p><input id="cashIn" type="number" placeholder="Your money $" oninput="updateInflation()"><div id="inflDisplay"></div></div>
+</section>
+<section class="screen" id="screen-learn">
+<div class="card"><h2>Learning Center</h2><p style="color:var(--muted);font-size:14px">AI voice school-style lessons on taxes, crypto taxes, and impermanent loss. Detailed with multiple choice quizzes.</p><div id="lessons"></div></div>
+</section>
+<section class="screen" id="screen-calc">
+<div class="card"><h2>Calculator</h2><select id="calcMode" onchange="showCalcFields()"><option value="remain">Budget Remaining</option><option value="infl">Inflation Adjusted</option><option value="growth">Compound</option></select><div id="calcFields"></div><button onclick="calc()">Calculate</button><div id="calcResult" style="margin-top:12px;font-weight:600"></div></div>
+</section>
+<nav class="bottom-nav"><button class="nav-btn active" onclick="show('home')">Home</button><button class="nav-btn" onclick="show('budget')">Budget</button><button class="nav-btn" onclick="show('subs')">Subs</button><button class="nav-btn" onclick="show('scan')">Scan</button><button class="nav-btn" onclick="show('inflation')">Inflation</button><button class="nav-btn" onclick="show('learn')">Learn</button><button class="nav-btn" onclick="show('calc')">Calc</button></nav>
+<script>
+const INFL = 0.037;
+let expenses = JSON.parse(localStorage.getItem('p_exp') || '[]');
+let subs = JSON.parse(localStorage.getItem('p_sub') || '[]');
+let income = parseFloat(localStorage.getItem('p_inc') || '0');
+let cash = parseFloat(localStorage.getItem('p_cash') || '0');
+function save() { localStorage.setItem('p_exp', JSON.stringify(expenses)); localStorage.setItem('p_sub', JSON.stringify(subs)); localStorage.setItem('p_inc', income); localStorage.setItem('p_cash', cash); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active')); document.getElementById('screen-' + id).classList.add('active'); document.querySelectorAll('.nav-btn').forEach(b => { if ((b.getAttribute('onclick') || '').includes("'" + id + "'")) b.classList.add('active'); }); if (id === 'home') renderHome(); if (id === 'budget') renderExpenses(); if (id === 'subs') renderSubs(); if (id === 'inflation' && cash) { document.getElementById('cashIn').value = cash; updateInflation(); } if (id === 'learn') renderLessons(); if (id === 'calc') showCalcFields(); }
+function renderHome() { const now = new Date(); const m = now.getMonth(), y = now.getFullYear(); const month = expenses.filter(e => { const d = new Date(e.date); return d.getMonth() === m && d.getFullYear() === y; }); const spent = month.reduce((s, e) => s + e.amount, 0); const subSum = subs.reduce((s, x) => s + x.amount, 0); document.getElementById('spent').textContent = '$' + spent.toFixed(2); document.getElementById('remain').textContent = '$' + Math.max(0, income - spent - subSum).toFixed(2); document.getElementById('subTotal').textContent = '$' + subSum.toFixed(2); document.getElementById('erosion').textContent = cash ? '-$' + (cash * INFL / 365).toFixed(2) + '/day' : '—'; const byCat = {}; month.forEach(e => byCat[e.category] = (byCat[e.category] || 0) + e.amount); document.getElementById('breakdown').innerHTML = Object.entries(byCat).map(([c, a]) => `<div class="list-item"><div>${c}</div><div>$${a.toFixed(2)}</div></div>`).join('') || '<div style="color:var(--muted)">No spending yet</div>'; const recent = [...expenses].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0,5); document.getElementById('recent').innerHTML = recent.map(e => `<div class="list-item"><div><strong>${e.name}</strong><br><small style="color:var(--muted)">${e.category}</small></div><div>$${e.amount.toFixed(2)} <span class="badge ${e.priority}">${e.priority}</span></div></div>`).join('') || '<div style="color:var(--muted)">None</div>'; }
+function addExpense() { const name = document.getElementById('expName').value.trim(); const amount = parseFloat(document.getElementById('expAmount').value); if (!name || isNaN(amount) || amount <= 0) return alert('Enter name and positive amount'); expenses.push({ id: Date.now(), name, amount, priority: document.getElementById('expPriority').value, category: document.getElementById('expCat').value, date: new Date().toISOString() }); save(); document.getElementById('expName').value = ''; document.getElementById('expAmount').value = ''; renderExpenses(); renderHome(); }
+function renderExpenses() { document.getElementById('income').value = income || ''; const list = [...expenses].sort((a,b) => new Date(b.date) - new Date(a.date)); document.getElementById('expList').innerHTML = list.map(e => `<div class="list-item"><div><strong>${e.name}</strong><br><small style="color:var(--muted)">${e.category}</small></div><div>$${e.amount.toFixed(2)} <span class="badge ${e.priority}">${e.priority}</span> <button class="secondary" style="width:auto;padding:4px 8px;font-size:13px" onclick="delExp(${e.id})">×</button></div></div>`).join('') || '<div style="color:var(--muted)">None</div>'; }
+function delExp(id) { expenses = expenses.filter(e => e.id !== id); save(); renderExpenses(); renderHome(); }
+function saveIncome() { income = parseFloat(document.getElementById('income').value) || 0; save(); renderHome(); }
+function addSub() { const name = document.getElementById('subName').value.trim(); const amount = parseFloat(document.getElementById('subAmount').value); if (!name || isNaN(amount) || amount <= 0) return alert('Enter name and positive amount'); subs.push({ id: Date.now(), name, amount, next: document.getElementById('subNext').value }); save(); document.getElementById('subName').value = ''; document.getElementById('subAmount').value = ''; renderSubs(); renderHome(); }
+function renderSubs() { document.getElementById('subList').innerHTML = subs.map(s => `<div class="list-item"><div><strong>${s.name}</strong><br><small style="color:var(--muted)">Next: ${s.next || '—'}</small></div><div>$${s.amount.toFixed(2)}/mo <button class="secondary" style="width:auto;padding:4px 8px;font-size:13px" onclick="delSub(${s.id})">×</button></div></div>`).join('') || '<div style="color:var(--muted)">None</div>'; }
+function delSub(id) { subs = subs.filter(s => s.id !== id); save(); renderSubs(); renderHome(); }
+function smartScan() { const q = document.getElementById('scanInput').value.trim(); if (!q) return alert('Enter a product'); const enc = encodeURIComponent(q); document.getElementById('scanResults').innerHTML = `<div class="list-item"><div>Coupons for this product</div><a href="https://www.google.com/search?q=${enc}+coupon+code" target="_blank" style="color:var(--gold)">Search</a></div><div class="list-item"><div>Same product cheaper</div><a href="https://www.google.com/search?q=${enc}+cheapest+price" target="_blank" style="color:var(--gold)">Search</a></div><div class="list-item"><div>Similar products cheaper</div><a href="https://www.google.com/search?q=${enc}+cheaper+alternative" target="_blank" style="color:var(--gold)">Search</a></div>`; document.getElementById('scanOut').style.display = 'block'; }
+function updateInflation() { cash = parseFloat(document.getElementById('cashIn').value) || 0; localStorage.setItem('p_cash', cash); if (!cash) { document.getElementById('inflDisplay').innerHTML = ''; return; } const year = cash * INFL; const month = year / 12; const day = year / 365; document.getElementById('inflDisplay').innerHTML = `<div class="grid-2" style="margin-top:12px"><div class="stat"><div class="label">Lost per day</div><div class="value" style="color:var(--red)">-$${day.toFixed(2)}</div></div><div class="stat"><div class="label">Lost per month</div><div class="value" style="color:var(--red)">-$${month.toFixed(2)}</div></div><div class="stat"><div class="label">Lost this year</div><div class="value" style="color:var(--red)">-$${year.toFixed(2)}</div></div><div class="stat"><div class="label">Buying power in 1 year</div><div class="value">$${(cash * (1-INFL)).toFixed(2)}</div></div></div>`; }
+const lessons = [{ title: "How to File and What to File", text: "Gather W-2s, 1099s, and receipts. Most people file Form 1040. Choose standard deduction or itemized. Common techniques to get more money back include maximizing HSA contributions, retirement contributions, and education credits when eligible. Deadline is typically April 15.", quiz: [{ q: "What form do most individuals use to file federal taxes?", opts: ["W-2", "1040", "1099", "W-4"], a: 1 }, { q: "Which is a technique that can increase your refund?", opts: ["Ignoring deductions", "Maximizing eligible credits and contributions", "Filing late", "Not reporting income"], a: 1 }] }, { title: "Crypto Taxes", text: "Cryptocurrency is treated as property. Selling, trading, or spending crypto is a taxable event. Track cost basis carefully. Report disposals on Form 8949 and totals on Schedule D. As of late 2026 the wash-sale rule does not apply to crypto, allowing loss harvesting by selling and immediately buying back. Brokers issue Form 1099-DA for covered securities.", quiz: [{ q: "How does the IRS treat crypto?", opts: ["Currency", "Property", "Security only", "Gift"], a: 1 }, { q: "Does the wash-sale rule currently apply to crypto?", opts: ["Yes", "No", "Only Bitcoin", "Only after 2027"], a: 1 }, { q: "Which form lists individual crypto disposals?", opts: ["1040 only", "8949", "W-2", "1099-NEC"], a: 1 }] }, { title: "Impermanent Loss", text: "Impermanent loss occurs in liquidity pools when the price ratio of the two assets changes. Your position can be worth less than simply holding the tokens outside the pool. For taxes, entering or exiting a pool can create taxable events based on the difference in value.", quiz: [{ q: "Impermanent loss happens when...", opts: ["You hold in a wallet", "Price ratio in a liquidity pool changes", "You only stake", "Gas fees are high"], a: 1 }, { q: "Can impermanent loss reverse?", opts: ["Never", "Yes if prices return to the original ratio", "Only for stablecoins", "Only after one year"], a: 1 }] }];
+let currentQuiz = null, qIdx = 0, score = 0;
+function renderLessons() { document.getElementById('lessons').innerHTML = lessons.map((l, i) => `<div class="card" style="background:var(--surface)"><h2>${l.title}</h2><p style="font-size:14px;line-height:1.5;margin:8px 0">${l.text}</p><button onclick="startQuiz(${i})">Multiple Choice Quiz</button></div>`).join(''); }
+function startQuiz(i) { currentQuiz = lessons[i].quiz; qIdx = 0; score = 0; showQuestion(); }
+function showQuestion() { if (qIdx >= currentQuiz.length) { document.getElementById('lessons').innerHTML = `<div class="card"><h2>Quiz Complete</h2><p style="font-size:18px;margin:12px 0">Score: ${score} / ${currentQuiz.length}</p><button onclick="renderLessons()">Back</button></div>`; return; } const q = currentQuiz[qIdx]; document.getElementById('lessons').innerHTML = `<div class="card"><div style="font-size:13px;color:var(--muted)">Question ${qIdx+1} of ${currentQuiz.length}</div><h2 style="margin:8px 0 12px">${q.q}</h2>${q.opts.map((o, i) => `<button class="quiz-option" onclick="answer(${i})">${o}</button>`).join('')}</div>`; }
+function answer(choice) { const q = currentQuiz[qIdx]; document.querySelectorAll('.quiz-option').forEach((b, i) => { if (i === q.a) b.classList.add('correct'); else if (i === choice) b.classList.add('wrong'); b.onclick = null; }); if (choice === q.a) score++; setTimeout(() => { qIdx++; showQuestion(); }, 800); }
+function showCalcFields() { const mode = document.getElementById('calcMode').value; let html = ''; if (mode === 'remain') html = '<input id="cInc" type="number" placeholder="Income"><input id="cExp" type="number" placeholder="Expenses">'; if (mode === 'infl') html = '<input id="cAmt" type="number" placeholder="Amount"><input id="cYrs" type="number" placeholder="Years" value="1">'; if (mode === 'growth') html = '<input id="cPrin" type="number" placeholder="Principal"><input id="cRate" type="number" placeholder="Rate %"><input id="cYrs2" type="number" placeholder="Years">'; document.getElementById('calcFields').innerHTML = html; document.getElementById('calcResult').textContent = ''; }
+function calc() { const mode = document.getElementById('calcMode').value; let res = ''; if (mode === 'remain') { const inc = parseFloat(document.getElementById('cInc').value) || 0; const exp = parseFloat(document.getElementById('cExp').value) || 0; res = 'Remaining: $' + (inc - exp).toFixed(2); } else if (mode === 'infl') { const amt = parseFloat(document.getElementById('cAmt').value) || 0; const yrs = parseFloat(document.getElementById('cYrs').value) || 1; const future = amt * Math.pow(1 - INFL, yrs); res = `In ${yrs} year(s): $${future.toFixed(2)}`; } else if (mode === 'growth') { const p = parseFloat(document.getElementById('cPrin').value) || 0; const r = (parseFloat(document.getElementById('cRate').value) || 0) / 100; const y = parseFloat(document.getElementById('cYrs2').value) || 1; res = 'Future value: $' + (p * Math.pow(1 + r, y)).toFixed(2); } document.getElementById('calcResult').textContent = res; }
+renderHome(); renderLessons(); if (cash) document.getElementById('cashIn').value = cash;
+</script>
+</body>
+</html>
